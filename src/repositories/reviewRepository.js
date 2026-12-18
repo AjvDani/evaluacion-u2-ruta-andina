@@ -8,10 +8,14 @@ const create = (data) => Review.create(data);
 // Una reseña por reserva (bookingId es único): sirve para responder 409 antes de crear
 const findByBooking = (bookingId) => Review.findOne({ bookingId });
 
-// TODO P3.1 · findPageByTour(tourId, { sortField, sortOrder, skip, limit }): filtra por tour → ordena → salta → limita,
-//     sin __v ni userId. Si se ordena por rating, desempate con _id (orden estable entre páginas)
-// TODO P3.2 · countByTour(tourId): cuenta con el MISMO filtro (para calcular las páginas)
-const findPageByTour = async (tourId, options) => [];
-const countByTour = async (tourId) => 0;
+// P3.1 · Una página de reseñas de un tour: filtra → ordena → salta → limita (sin __v ni userId)
+const findPageByTour = (tourId, { sortField, sortOrder, skip, limit }) => {
+  const sort = { [sortField]: sortOrder };
+  if (sortField === "rating") sort._id = -1; // desempate: orden estable entre páginas
+  return Review.find({ tour: tourId }).sort(sort).skip(skip).limit(limit).select("-__v -userId");
+};
+
+// P3.2 · Total con el MISMO filtro, para calcular las páginas
+const countByTour = (tourId) => Review.countDocuments({ tour: tourId });
 
 module.exports = { create, findByBooking, findPageByTour, countByTour };

@@ -37,11 +37,28 @@ const toPositiveInt = (value, name, fallback) => {
 };
 
 const listTourReviews = async (tourId, query = {}) => {
-  // TODO P3.3 · 1) tourId con formato válido (400 "Id de tour inválido") y existente (404 "El tour no existe")
-  //     2) page y limit con toPositiveInt (por defecto 1 y 10); limit nunca mayor que MAX_LIMIT
-  //     3) sort por defecto "-createdAt"; solo SORTABLE_FIELDS (400 "Solo se puede ordenar por: createdAt, rating")
-  //     4) Página y total EN PARALELO (Promise.all) → { data, total, page, limit, pages }
-  throw httpError(501, "Pendiente: P3 · listar reseñas");
+  // P3.3 · 1) El tour: formato válido y existente
+  if (!tourRepository.isValidId(tourId)) throw httpError(400, "Id de tour inválido");
+  if (!(await tourRepository.existsById(tourId))) throw httpError(404, "El tour no existe");
+
+  // 2) Página y límite (limit se recorta a MAX_LIMIT)
+  const page = toPositiveInt(query.page, "page", 1);
+  const limit = Math.min(toPositiveInt(query.limit, "limit", DEFAULT_LIMIT), MAX_LIMIT);
+
+  // 3) Orden: "-createdAt" → campo createdAt, descendente
+  const sort = String(query.sort ?? "-createdAt");
+  const sortField = sort.replace(/^-/, "");
+  const sortOrder = sort.startsWith("-") ? -1 : 1;
+  if (!SORTABLE_FIELDS.includes(sortField)) {
+    throw httpError(400, `Solo se puede ordenar por: ${SORTABLE_FIELDS.join(", ")}`);
+  }
+
+  // 4) Página y total EN PARALELO: ninguna consulta depende de la otra
+  const [data, total] = await Promise.all([
+    reviewRepository.findPageByTour(tourId, { sortField, sortOrder, skip: (page - 1) * limit, limit }),
+    reviewRepository.countByTour(tourId),
+  ]);
+  return { data, total, page, limit, pages: Math.ceil(total / limit) };
 };
 
 module.exports = { createReview, listTourReviews };
