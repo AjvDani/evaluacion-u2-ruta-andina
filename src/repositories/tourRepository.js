@@ -17,7 +17,7 @@ const isValidId = (id) => isObjectIdOrHexString(id);
 
 const existsById = async (id) => isValidId(id) && Boolean(await Tour.exists({ _id: id }));
 
-// TODO P4.1 · findByIds(ids, fields): VARIOS tours en UNA sola consulta con $in, con proyección (select)
-const findByIds = async (ids, fields) => [];
+// P4.1 · Varios tours en UNA sola consulta ($in), con proyección: evita N+1
+const findByIds = (ids, fields) => Tour.find({ _id: { $in: ids } }).select(fields);
 
 module.exports = { search, findById, isValidId, existsById, findByIds };
